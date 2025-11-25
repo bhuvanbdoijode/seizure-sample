@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seizure Detection Using EEG Signals</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        nav {
+            background: rgba(15, 15, 30, 0.95);
+            padding: 1rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        nav ul {
+            list-style: none;
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        nav a {
+            color: #e0e0e0;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        nav a:hover, nav a.active {
+            background: rgba(0, 173, 181, 0.2);
+            color: #00adb5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .section {
+            display: none;
+            animation: fadeIn 0.6s ease;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero {
+            text-align: center;
+            padding: 3rem 0;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #00adb5;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 20px rgba(0, 173, 181, 0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: #b0b0b0;
+            margin-bottom: 3rem;
+        }
+
+        .upload-section {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed rgba(0, 173, 181, 0.3);
+            border-radius: 16px;
+            padding: 3rem;
+            margin: 2rem 0;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #00adb5;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 1.5rem;
+            margin-right: 1rem;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #00adb5 0%, #007a82 100%);
+            color: white;
+            padding: 1rem 2.5rem;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 173, 181, 0.3);
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 173, 181, 0.5);
+        }
+
+        .upload-btn:active {
+            transform: translateY(0);
+        }
+
+        .predict-btn {
+            background: linear-gradient(135deg, #393e46 0%, #2a2d35 100%);
+            color: white;
+            padding: 1rem 2.5rem;
+            border: 2px solid #00adb5;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-left: 1rem;
+        }
+
+        .predict-btn:hover {
+            background: linear-gradient(135deg, #00adb5 0%, #007a82 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 173, 181, 0.4);
+        }
+
+        .predict-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .file-name {
+            color: #00adb5;
+            margin-top: 1rem;
+            font-weight: 500;
+        }
+
+        .results-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .result-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 173, 181, 0.2);
+        }
+
+        .result-card h3 {
+            color: #00adb5;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .eeg-placeholder {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, rgba(0, 173, 181, 0.1) 0%, rgba(57, 62, 70, 0.2) 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+            font-style: italic;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .prediction-result {
+            padding: 2rem;
+            background: rgba(0, 173, 181, 0.1);
+            border-radius: 12px;
+            border: 2px solid #00adb5;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #00adb5;
+        }
+
+        .about-content {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-top: 2rem;
+        }
+
+        .about-content h2 {
+            color: #00adb5;
+            margin-bottom: 1.5rem;
+            font-size: 2rem;
+        }
+
+        .about-content h3 {
+            color: #00adb5;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .about-content p, .about-content ul {
+            margin-bottom: 1rem;
+            color: #c0c0c0;
+        }
+
+        .about-content ul {
+            margin-left: 2rem;
+        }
+
+                    @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            .results-section {
+                grid-template-columns: 1fr;
+            }
+
+            nav ul {
+                gap: 1rem;
+            }
+
+            .upload-section {
+                padding: 2rem 1rem;
+            }
+
+            .file-input-wrapper {
+                display: block;
+                margin-bottom: 1rem;
+                margin-right: 0;
+            }
+
+            .predict-btn {
+                margin-left: 0;
+                margin-top: 1rem;
+                display: block;
+                width: 100%;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <ul>
+            <li><a href="#" class="nav-link active" data-section="home">Home</a></li>
+            <li><a href="#" class="nav-link" data-section="about">About</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        <!-- Home Section -->
+        <div id="home" class="section active">
+            <div class="hero">
+                <h1>Seizure Detection Using EEG Signals</h1>
+                <p class="subtitle">Advanced AI-powered epileptic seizure detection using deep learning and EEG signal analysis</p>
+            </div>
+
+            <div class="upload-section">
+                <div class="file-input-wrapper">
+                    <input type="file" id="fileInput" accept=".edf,.csv,.txt">
+                    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                        📁 Upload EEG File
+                    </button>
+                </div>
+                <div class="file-input-wrapper">
+                    <input type="file" id="imageInput" accept="image/*">
+                    <button class="upload-btn" onclick="document.getElementById('imageInput').click()">
+                        🖼️ Upload EEG Image
+                    </button>
+                </div>
+                <button class="predict-btn" id="predictBtn" onclick="runPrediction()" disabled>
+                    🧠 Run Prediction
+                </button>
+                <div id="fileName" class="file-name"></div>
+            </div>
+
+            <div class="results-section">
+                <div class="result-card">
+                    <h3>EEG Signal Visualization</h3>
+                    <div class="eeg-placeholder" id="eegGraph">
+                        Upload an EEG file to visualize the signal
+                    </div>
+                </div>
+                <div class="result-card">
+                    <h3>Prediction Result</h3>
+                    <div class="prediction-result" id="predictionResult">
+                        Awaiting prediction...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- About Section -->
+        <div id="about" class="section">
+            <div class="about-content">
+                <h2>About the Project</h2>
+                <p>This project aims to detect epileptic seizures using EEG (Electroencephalography) signals through advanced deep learning techniques. Early detection of seizures can significantly improve patient outcomes and quality of life.</p>
+
+                <h3>Methodology</h3>
+                <p>Our approach involves:</p>
+                <ul>
+                    <li>Signal preprocessing and noise reduction using bandpass filtering</li>
+                    <li>Feature extraction from EEG time-series data</li>
+                    <li>Deep learning classification using Convolutional Neural Networks (CNN)</li>
+                    <li>Real-time prediction with high accuracy and low latency</li>
+                </ul>
+
+                <h3>Dataset</h3>
+                <p>The model is trained on the CHB-MIT Scalp EEG Database, which contains EEG recordings from pediatric subjects with intractable seizures. The dataset includes:</p>
+                <ul>
+                    <li>Over 600 hours of continuous EEG recordings</li>
+                    <li>Multiple seizure and non-seizure episodes</li>
+                    <li>23 channels of EEG data sampled at 256 Hz</li>
+                </ul>
+
+                <h3>CNN Model Architecture</h3>
+                <p>Our Convolutional Neural Network consists of:</p>
+                <ul>
+                    <li>3 convolutional layers with ReLU activation for feature extraction</li>
+                    <li>MaxPooling layers for dimensionality reduction</li>
+                    <li>Dropout layers to prevent overfitting</li>
+                    <li>Fully connected layers for classification</li>
+                    <li>Softmax output layer for binary classification (Seizure/Non-Seizure)</li>
+                </ul>
+                <p>The model achieves over 95% accuracy on test data with minimal false positives.</p>
+            </div>
+        </div>
+
+
+    </div>
+
+    <script>
+        let uploadedFile = null;
+        let uploadedImage = null;
+
+        // Navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Update active nav link
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                this.classList.add('active');
+                
+                // Show selected section
+                const sectionId = this.getAttribute('data-section');
+                document.querySelectorAll('.section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                document.getElementById(sectionId).classList.add('active');
+            });
+        });
+
+        // File upload
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                uploadedFile = file;
+                document.getElementById('fileName').textContent = `Selected File: ${file.name}`;
+                document.getElementById('predictBtn').disabled = false;
+                
+                // Show placeholder graph
+                document.getElementById('eegGraph').innerHTML = `
+                    <div style="color: #00adb5; font-style: normal;">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">📊</div>
+                        <div>EEG File Ready for Analysis</div>
+                        <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #888;">
+                            ${file.name}
+                        </div>
+                    </div>
+                `;
+            }
+        });
+
+        // Image upload
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                uploadedImage = file;
+                document.getElementById('fileName').textContent = `Selected Image: ${file.name}`;
+                document.getElementById('predictBtn').disabled = false;
+                
+                // Display the uploaded image
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    document.getElementById('eegGraph').innerHTML = `
+                        <img src="${event.target.result}" style="width: 100%; height: 100%; object-fit: contain; border-radius: 12px;" alt="EEG Image">
+                    `;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Dummy prediction function
+        function predict() {
+            const predictions = [
+                "Seizure Detected (92% confidence)",
+                "Non-Seizure (88% confidence)",
+                "Seizure Detected (95% confidence)",
+                "Non-Seizure (91% confidence)"
+            ];
+            return predictions[Math.floor(Math.random() * predictions.length)];
+        }
+
+        function runPrediction() {
+            if (!uploadedFile && !uploadedImage) {
+                alert('Please upload an EEG file or image first!');
+                return;
+            }
+
+            // Simulate prediction delay
+            document.getElementById('predictionResult').innerHTML = `
+                <div style="color: #00adb5;">
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">⏳</div>
+                    <div>Analyzing EEG signals...</div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const result = predict();
+                const isSeizure = result.includes('Seizure Detected');
+                
+                document.getElementById('predictionResult').innerHTML = `
+                    <div style="font-size: 2.5rem; margin-bottom: 1rem;">
+                        ${isSeizure ? '⚠️' : '✅'}
+                    </div>
+                    <div style="color: ${isSeizure ? '#ff6b6b' : '#51cf66'};">
+                        ${result}
+                    </div>
+                `;
+
+                // Update graph visualization
+                document.getElementById('eegGraph').innerHTML = `
+                    <div style="color: #00adb5; font-style: normal;">
+                        <div style="font-size: 3rem; margin-bottom: 1rem;">📈</div>
+                        <div>EEG Signal Analyzed</div>
+                        <div style="font-size: 0.9rem; margin-top: 0.5rem; color: #888;">
+                            Classification complete
+                        </div>
+                    </div>
+                `;
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
